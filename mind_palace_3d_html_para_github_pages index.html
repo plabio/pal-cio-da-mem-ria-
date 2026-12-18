@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mind Palace 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html, body, #root {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // Ícones leves usando Lucide via SVG inline/wrapper
+    const Icon = ({ name, className = "w-4 h-4" }) => {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide && window.lucide.icons[name]) {
+          ref.current.innerHTML = "";
+          const svg = window.lucide.createElement(window.lucide.icons[name]);
+          svg.setAttribute("class", className);
+          ref.current.appendChild(svg);
+        }
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center shrink-0" />;
+    };
+
+    const Plus = (p) => <Icon name="Plus" {...p} />;
+    const Eye = (p) => <Icon name="Eye" {...p} />;
+    const Edit3 = (p) => <Icon name="Edit3" {...p} />;
+    const Trash2 = (p) => <Icon name="Trash2" {...p} />;
+    const Copy = (p) => <Icon name="Copy" {...p} />;
+    const X = (p) => <Icon name="X" {...p} />;
+    const Upload = (p) => <Icon name="Upload" {...p} />;
+    const Check = (p) => <Icon name="Check" {...p} />;
+    const ChevronLeft = (p) => <Icon name="ChevronLeft" {...p} />;
+    const ChevronRight = (p) => <Icon name="ChevronRight" {...p} />;
+    const ArrowUp = (p) => <Icon name="ArrowUp" {...p} />;
+    const ArrowDown = (p) => <Icon name="ArrowDown" {...p} />;
+    const ArrowLeft = (p) => <Icon name="ArrowLeft" {...p} />;
+    const ArrowRight = (p) => <Icon name="ArrowRight" {...p} />;
+    const Sparkles = (p) => <Icon name="Sparkles" {...p} />;
+    const DoorOpen = (p) => <Icon name="DoorOpen" {...p} />;
+    const Menu = (p) => <Icon name="Menu" {...p} />;
+    const Maximize2 = (p) => <Icon name="Maximize2" {...p} />;
+    const Move3d = (p) => <Icon name="Move3d" {...p} />;
+    const Folder = (p) => <Icon name="Folder" {...p} />;
+    const FolderPlus = (p) => <Icon name="FolderPlus" {...p} />;
+    const Wand2 = (p) => <Icon name="Wand2" {...p} />;
+    const Loader2 = (p) => <Icon name="Loader2" {...p} />;
+
+    // ==========================================
+    // 1. CONFIGURAÇÕES, CORES E STICKERS SVG
+    // ==========================================
+    const STORAGE_KEY = 'mind_palace_vr_lupus_v2';
+    const FOLDERS_STORAGE_KEY = 'mind_palace_folders_v1';
+    const GEMINI_API_KEY_STORAGE = 'mind_palace_gemini_api_key';
+    const generateId = (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const LABEL_COLORS = {
+      neutro: { name: 'Branco', bg: 'bg-white', border: 'border-slate-400', text: 'text-slate-900' },
+      amarelo: { name: 'Amarelo', bg: 'bg-amber-300', border: 'border-amber-500', text: 'text-slate-950' },
+      verde: { name: 'Verde', bg: 'bg-emerald-300', border: 'border-emerald-600', text: 'text-slate-950' },
+      azul: { name: 'Azul', bg: 'bg-sky-300', border: 'border-sky-600', text: 'text-slate-950' },
+      vermelho: { name: 'Vermelho', bg: 'bg-rose-300', border: 'border-rose-600', text: 'text-slate-950' },
+      roxo: { name: 'Roxo', bg: 'bg-purple-300', border: 'border-purple-600', text: 'text-slate-950' },
+      laranja: { name: 'Laranja', bg: 'bg-orange-300', border: 'border-orange-600', text: 'text-slate-950' },
+    };
+
+    const makeSticker = (bg, emoji, label) =>
+      `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <rect x="8" y="8" width="104" height="104" rx="22" fill="${bg}" stroke="#ffffff" stroke-width="6"/>
+          <text x="60" y="66" text-anchor="middle" font-size="48">${emoji}</text>
+          <text x="60" y="98" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="13" fill="#0f172a">${label}</text>
+        </svg>`
+      )}`;
+
+    const SAMPLE_STICKERS = {
+      fatorGenetico: makeSticker('#fde68a', '🧬', 'FPS 30 + DNA'),
+      laranjaComplemento: makeSticker('#fed7aa', '🍊', 'COMPLEMENTO'),
+      hidroxicloroquina: makeSticker('#bbf7d0', '🧴', 'CLORO / HCQ'),
+      antiSM: makeSticker('#bfdbfe', '🎯', 'ANTI-SM'),
+      rinsDNA: makeSticker('#a7f3d0', '🫘', 'ANTI-DNA dh'),
+      articular: makeSticker('#fef08a', '🦴', 'ARTICULAR'),
+      serosa: makeSticker('#bae6fd', '🫁', 'SEROSA'),
+      cardio: makeSticker('#fecaca', '❤️', 'CARDIOLIPINA'),
+    };
+
+    const ROOM_CONFIGS = [
+      {
+        id: 'blue_room',
+        name: 'Sala Azul',
+        shortName: 'Sala Azul',
+        spawn: { x: 0, y: 1.55, z: 3.1, yaw: 0, pitch: -0.05 },
+        bounds: { minX: -4.2, maxX: 4.2, minZ: -4.2, maxZ: 4.2 },
+        portals: [
+          { id: 'p_blue_kitchen', targetRoomId: 'kitchen', label: 'Cozinha', x: 4.5, y: 1.35, z: 2.2 },
+          { id: 'p_blue_hall', targetRoomId: 'hall_stairs', label: 'Hall & Escada', x: -4.5, y: 1.35, z: 2.8 },
+        ],
+      },
+      {
+        id: 'kitchen',
+        name: 'Cozinha',
+        shortName: 'Cozinha',
+        spawn: { x: 0, y: 1.55, z: 3.2, yaw: 0, pitch: -0.05 },
+        bounds: { minX: -4.2, maxX: 4.2, minZ: -4.2, maxZ: 4.2 },
+        portals: [
+          { id: 'p_kitchen_blue', targetRoomId: 'blue_room', label: 'Sala Azul', x: -4.4, y: 1.35, z: 2.4 },
+          { id: 'p_kitchen_bath', targetRoomId: 'bathroom', label: 'Banheiro', x: 4.4, y: 1.35, z: 1.8 },
+        ],
+      },
+      {
+        id: 'hall_stairs',
+        name: 'Hall & Escada',
+        shortName: 'Hall',
+        spawn: { x: 0, y: 1.55, z: 3.2, yaw: 0, pitch: -0.05 },
+        bounds: { minX: -4.2, maxX: 4.2, minZ: -4.2, maxZ: 4.2 },
+        portals: [
+          { id: 'p_hall_blue', targetRoomId: 'blue_room', label: 'Sala Azul', x: -1.3, y: 1.35, z: -4.4 },
+          { id: 'p_hall_bed', targetRoomId: 'classic_bedroom', label: 'Quarto', x: 3.1, y: 2.0, z: -1.2 },
+        ],
+      },
+      {
+        id: 'classic_bedroom',
+        name: 'Quarto Clássico',
+        shortName: 'Quarto',
+        spawn: { x: 0, y: 1.55, z: 3.2, yaw: 0, pitch: -0.05 },
+        bounds: { minX: -4.2, maxX: 4.2, minZ: -4.2, maxZ: 4.2 },
+        portals: [
+          { id: 'p_bed_hall', targetRoomId: 'hall_stairs', label: 'Hall & Escada', x: -4.4, y: 1.35, z: 1.6 },
+          { id: 'p_bed_bath', targetRoomId: 'bathroom', label: 'Banheiro', x: 4.4, y: 1.35, z: 1.6 },
+        ],
+      },
+      {
+        id: 'bathroom',
+        name: 'Banheiro',
+        shortName: 'Banheiro',
+        spawn: { x: 0, y: 1.55, z: 2.8, yaw: 0, pitch: -0.05 },
+        bounds: { minX: -3.8, maxX: 3.8, minZ: -3.8, maxZ: 3.8 },
+        portals: [
+          { id: 'p_bath_kitchen', targetRoomId: 'kitchen', label: 'Cozinha', x: -3.9, y: 1.35, z: 1.8 },
+          { id: 'p_bath_bed', targetRoomId: 'classic_bedroom', label: 'Quarto', x: 3.9, y: 1.35, z: 1.8 },
+        ],
+      },
+    ];
+
+    const FOLDER_COLORS = {
+      sky: { name: 'Azul', bg: 'bg-sky-500/20', text: 'text-sky-300', dot: 'bg-sky-400', border: 'border-sky-400/50' },
+      emerald: { name: 'Verde', bg: 'bg-emerald-500/20', text: 'text-emerald-300', dot: 'bg-emerald-400', border: 'border-emerald-400/50' },
+      amber: { name: 'Amarelo', bg: 'bg-amber-500/20', text: 'text-amber-300', dot: 'bg-amber-400', border: 'border-amber-400/50' },
+      purple: { name: 'Roxo', bg: 'bg-purple-500/20', text: 'text-purple-300', dot: 'bg-purple-400', border: 'border-purple-400/50' },
+      rose: { name: 'Rosa', bg: 'bg-rose-500/20', text: 'text-rose-300', dot: 'bg-rose-400', border: 'border-rose-400/50' },
+      orange: { name: 'Laranja', bg: 'bg-orange-500/20', text: 'text-orange-300', dot: 'bg-orange-400', border: 'border-orange-400/50' },
+    };
+
+    const createDefaultFolders = () => [
+      { id: 'folder_reumato', name: 'Reumatologia', color: 'sky' },
+    ];
+
+    const createDefaultPalaces = () => [
+      {
+        id: 'palace_lupus_vr',
+        name: 'Casa do Senhor Lúpus',
+        folderId: 'folder_reumato',
+        updatedAt: Date.now(),
+        anchorsByRoom: {
+          blue_room: [
+            {
+              id: 'lupus_fator',
+              x: -2.4, y: 1.35, z: -2.5, order: 1, scale: 1, color: 'neutro',
+              title: 'Fator Genético',
+              keyword: 'Protetor FPS 30 + DNA',
+              explanation: 'O protetor solar é porque tem FATOR, servindo de gatilho para lembrar de fator genético junto com o DNA.',
+              imageUrl: SAMPLE_STICKERS.fatorGenetico,
+            },
+            {
+              id: 'lupus_comp',
+              x: -1.8, y: 0.6, z: -2.1, order: 2, scale: 0.95, color: 'amarelo',
+              title: 'Diminuição do Complemento',
+              keyword: 'Laranjas embaixo da mesa',
+              explanation: 'A laranja partida lembra complemento (quando fecha se completa). Estão embaixo da mesa para lembrar que está baixo/diminuído.',
+              imageUrl: SAMPLE_STICKERS.laranjaComplemento,
+            },
+            {
+              id: 'lupus_hcq',
+              x: -2.1, y: 1.15, z: -0.2, order: 3, scale: 1.05, color: 'verde',
+              title: 'Hidroxicloroquina',
+              keyword: 'Hidrante + Cloro',
+              explanation: 'Tratamento para todos os pacientes: diminui atividade da doença, induz remissão e reduz eventos trombóticos.',
+              imageUrl: SAMPLE_STICKERS.hidroxicloroquina,
+            },
+          ],
+          kitchen: [
+            {
+              id: 'lupus_sm',
+              x: -0.4, y: 1.25, z: -1.8, order: 1, scale: 1.1, color: 'azul',
+              title: 'Anti-SM',
+              keyword: 'Alvo + Anticorpo (Tio Sam)',
+              explanation: 'Anticorpo mais específico do Lúpus Eritematoso Sistêmico (LES). O alvo atrás simboliza especificidade.',
+              imageUrl: SAMPLE_STICKERS.antiSM,
+            },
+            {
+              id: 'lupus_dna',
+              x: 2.0, y: 1.35, z: -3.2, order: 2, scale: 1.05, color: 'verde',
+              title: 'Danos Renais / Anti-DNA dh',
+              keyword: 'Rins + 2 Alvos',
+              explanation: 'Relacionado a danos renais e atividade da doença. Os 2 alvos lembram que é o 2º anticorpo mais específico.',
+              imageUrl: SAMPLE_STICKERS.rinsDNA,
+            },
+          ],
+          hall_stairs: [
+            {
+              id: 'lupus_art',
+              x: 2.5, y: 1.55, z: -0.6, order: 1, scale: 1, color: 'amarelo',
+              title: 'Critério Articular',
+              keyword: 'Artrite ≥ 2 articulações',
+              explanation: 'Artrite não erosiva em 2 ou mais articulações periféricas, com dor e edema.',
+              imageUrl: SAMPLE_STICKERS.articular,
+            },
+          ],
+          classic_bedroom: [
+            {
+              id: 'lupus_serosa',
+              x: -2.4, y: 1.25, z: -2.2, order: 1, scale: 1.05, color: 'verde',
+              title: 'Critério Serosa',
+              keyword: 'Pulmão molhado = Derrame pleural',
+              explanation: 'Envolve serosite: derrame pleural (pulmão molhado) ou pericardite.',
+              imageUrl: SAMPLE_STICKERS.serosa,
+            },
+          ],
+          bathroom: [
+            {
+              id: 'lupus_cardio',
+              x: 1.5, y: 1.25, z: -2.4, order: 1, scale: 1.05, color: 'vermelho',
+              title: 'Anticardiolipina',
+              keyword: 'Coração na esteira',
+              explanation: 'Imagine um coração correndo na esteira fazendo seu "cardio" do dia para lembrar de anticardiolipina.',
+              imageUrl: SAMPLE_STICKERS.cardio,
+            },
+          ],
+        },
+      },
+    ];
+
+    // ==========================================
+    // 2. TEXTURAS PROCEDURAIS (CANVAS TEXTURE)
+    // ==========================================
+    function createProceduralTextures(THREE) {
+      const makeCanvas = (w, h, draw) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        draw(ctx, w, h);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      };
+
+      const blueCarpet = makeCanvas(256, 256, (ctx, w, h) => {
+        const sq = 64;
+        for (let y = 0; y < h; y += sq) {
+          for (let x = 0; x < w; x += sq) {
+            const even = ((x / sq) + (y / sq)) % 2 === 0;
+            ctx.fillStyle = even ? '#567892' : '#4a6b84';
+            ctx.fillRect(x, y, sq, sq);
+            ctx.fillStyle = even ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+            for (let i = 0; i < sq; i += 6) {
+              if (even) ctx.fillRect(x + i, y + 4, 2, sq - 8);
+              else ctx.fillRect(x + 4, y + i, sq - 8, 2);
+            }
+          }
+        }
+      });
+      blueCarpet.repeat.set(4, 4);
+
+      const beigeCarpet = makeCanvas(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#746658';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 600; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+      });
+      beigeCarpet.repeat.set(6, 6);
+
+      const damaskPink = makeCanvas(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#e7d2cf';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#c88b8d';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(64, 12);
+        ctx.quadraticCurveTo(116, 64, 64, 116);
+        ctx.quadraticCurveTo(12, 64, 64, 12);
+        ctx.stroke();
+        ctx.fillStyle = '#c88b8d';
+        ctx.beginPath();
+        ctx.arc(64, 64, 14, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      damaskPink.repeat.set(5, 2.5);
+
+      const woodFloor = makeCanvas(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#9a683a';
+        ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 32) {
+          ctx.fillStyle = y % 64 === 0 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.05)';
+          ctx.fillRect(0, y, w, 30);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(0, y + 30, w, 2);
+        }
+      });
+      woodFloor.repeat.set(4, 4);
+
+      const tileFloor = makeCanvas(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#d6d3d1';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#a8a29e';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(0, 0, 64, 64);
+        ctx.strokeRect(64, 0, 64, 64);
+        ctx.strokeRect(0, 64, 64, 64);
+        ctx.strokeRect(64, 64, 64, 64);
+      });
+      tileFloor.repeat.set(5, 5);
+
+      const wallTex = makeCanvas(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#d3d5d7';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 300; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.025)';
+          ctx.fillRect(Math.random() * w, Math.random() * h, 6, 6);
+        }
+      });
+      wallTex.repeat.set(2, 2);
+
+      const woodTex = makeCanvas(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#8b6543';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.09)';
+        for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 2);
+      });
+
+      const wolfArt = makeCanvas(256, 320, (ctx, w, h) => {
+        ctx.fillStyle = '#9c8360';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#142235';
+        ctx.beginPath();
+        ctx.moveTo(70, 235); ctx.lineTo(135, 150); ctx.lineTo(192, 65);
+        ctx.lineTo(205, 82); ctx.lineTo(178, 195); ctx.lineTo(185, 240);
+        ctx.lineTo(155, 195); ctx.lineTo(118, 195); ctx.lineTo(88, 240);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      const floralTex = makeCanvas(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 24; i++) {
+          ctx.fillStyle = i % 3 === 0 ? '#f472b6' : i % 3 === 1 ? '#60a5fa' : '#4ade80';
+          ctx.beginPath();
+          ctx.arc((i * 29) % w, (i * 47) % h, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      const geometricArt = makeCanvas(256, 160, (ctx, w, h) => {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, w, h);
+        const tris = [
+          [[0, 0], [110, 0], [60, 110], '#6366f1'],
+          [[110, 0], [256, 0], [160, 95], '#ec4899'],
+          [[0, 0], [60, 110], [0, 160], '#f59e0b'],
+          [[60, 110], [160, 95], [130, 160], '#10b981'],
+          [[160, 95], [256, 0], [256, 160], '#38bdf8'],
+          [[60, 110], [130, 160], [0, 160], '#e11d48'],
+        ];
+        tris.forEach(([p1, p2, p3, col]) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(...p1); ctx.lineTo(...p2); ctx.lineTo(...p3);
+          ctx.closePath(); ctx.fill();
+        });
+      });
+
+      const portraitArt = makeCanvas(256, 320, (ctx, w, h) => {
+        ctx.fillStyle = '#3f362a'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#5a6b54'; ctx.fillRect(0, 0, w, h * 0.65);
+        ctx.fillStyle = '#7b8a6d'; ctx.fillRect(0, h * 0.65, w, h * 0.35);
+        ctx.fillStyle = '#241b15'; ctx.beginPath(); ctx.ellipse(128, 250, 62, 75, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d6b28e'; ctx.beginPath(); ctx.arc(128, 130, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1c1510'; ctx.beginPath(); ctx.arc(128, 118, 36, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillRect(92, 118, 12, 55); ctx.fillRect(152, 118, 12, 55);
+      });
+
+      const botanicalArt = makeCanvas(200, 260, (ctx, w, h) => {
+        ctx.fillStyle = '#f5f5f0'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#365314'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(100, 230); ctx.quadraticCurveTo(95, 130, 108, 40); ctx.stroke();
+        [[100, 185, -0.7], [100, 150, 0.7], [99, 115, -0.6], [102, 85, 0.65], [106, 58, -0.4]].forEach(([lx, ly, rot]) => {
+          ctx.save(); ctx.translate(lx, ly); ctx.rotate(rot);
+          ctx.fillStyle = '#4d7c0f';
+          ctx.beginPath(); ctx.ellipse(0, -18, 14, 28, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      });
+
+      const landscapeArt = makeCanvas(256, 160, (ctx, w, h) => {
+        ctx.fillStyle = '#93c5fd'; ctx.fillRect(0, 0, w, 90);
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(200, 36, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(0, 100); ctx.lineTo(75, 45); ctx.lineTo(150, 100); ctx.fill();
+        ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.moveTo(95, 105); ctx.lineTo(185, 38); ctx.lineTo(256, 105); ctx.fill();
+        ctx.fillStyle = '#65a30d'; ctx.fillRect(0, 100, w, 60);
+      });
+
+      const blueRugTex = makeCanvas(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#2d4a66'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 10; ctx.strokeRect(18, 18, w - 36, h - 36);
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 4; ctx.strokeRect(36, 36, w - 72, h - 72);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.moveTo(w / 2, 68); ctx.lineTo(w - 68, h / 2); ctx.lineTo(w / 2, h - 68); ctx.lineTo(68, h / 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#2d4a66';
+        ctx.beginPath(); ctx.moveTo(w / 2, 92); ctx.lineTo(w - 92, h / 2); ctx.lineTo(w / 2, h - 92); ctx.lineTo(92, h / 2); ctx.closePath(); ctx.fill();
+      });
+
+      const redRoundRugTex = makeCanvas(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#8b1e24'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#f1e5d1'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(128, 128, 76, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          ctx.beginPath(); ctx.moveTo(128 + Math.cos(a) * 28, 128 + Math.sin(a) * 28);
+          ctx.lineTo(128 + Math.cos(a) * 76, 128 + Math.sin(a) * 76); ctx.stroke();
+        }
+        ctx.fillStyle = '#f1e5d1'; ctx.beginPath(); ctx.arc(128, 128, 22, 0, Math.PI * 2); ctx.fill();
+      });
+
+      const clockFaceTex = makeCanvas(128, 128, (ctx) => {
+        ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 6; ctx.stroke();
+        for (let i = 0; i < 12; i++) {
+          const a = (i * Math.PI) / 6;
+          ctx.beginPath();
+          ctx.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44);
+          ctx.lineTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52);
+          ctx.stroke();
+        }
+        ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 30); ctx.stroke();
+        ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(94, 68); ctx.stroke();
+      });
+
+      return {
+        blueCarpet, beigeCarpet, damaskPink, woodFloor, tileFloor, wallTex, woodTex, wolfArt, floralTex,
+        geometricArt, portraitArt, botanicalArt, landscapeArt, blueRugTex, redRoundRugTex, clockFaceTex,
+      };
+    }
+
+    // ==========================================
+    // 3. CONSTRUTORES DOS 5 CENÁRIOS 3D
+    // ==========================================
+    function buildRoomShell(THREE, group, floorTex, wallTex, size = 10) {
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(size, size),
+        new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      group.add(floor);
+
+      const ceil = new THREE.Mesh(
+        new THREE.PlaneGeometry(size, size),
+        new THREE.MeshStandardMaterial({ color: 0xdedfe1, roughness: 1 })
+      );
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.y = 3.6;
+      group.add(ceil);
+
+      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
+      const half = size / 2;
+      [
+        { pos: [0, 1.8, -half], rot: [0, 0, 0] },
+        { pos: [0, 1.8, half], rot: [0, Math.PI, 0] },
+        { pos: [-half, 1.8, 0], rot: [0, Math.PI / 2, 0] },
+        { pos: [half, 1.8, 0], rot: [0, -Math.PI / 2, 0] },
+      ].forEach((w) => {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, 3.6), wallMat);
+        mesh.position.set(...w.pos);
+        mesh.rotation.set(...w.rot);
+        group.add(mesh);
+      });
+    }
+
+    function addWindow(THREE, group, x, y, z, rotY = 0) {
+      const win = new THREE.Group();
+      win.position.set(x, y, z);
+      win.rotation.y = rotY;
+      win.add(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.0), new THREE.MeshBasicMaterial({ color: 0x7da2b5 })));
+      const bldg = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.15), new THREE.MeshBasicMaterial({ color: 0xbca224 }));
+      bldg.position.set(0.15, -0.35, 0.01);
+      win.add(bldg);
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0xd9dce0 });
+      [
+        [[1.85, 0.12, 0.14], [0, 1, 0.05]], [[1.85, 0.12, 0.14], [0, -1, 0.05]],
+        [[0.12, 2.1, 0.14], [-0.88, 0, 0.05]], [[0.12, 2.1, 0.14], [0.88, 0, 0.05]],
+        [[0.05, 2.0, 0.08], [0, 0, 0.04]], [[1.7, 0.05, 0.08], [0, 0.3, 0.04]],
+      ].forEach(([s, p]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(...s), frameMat);
+        m.position.set(...p);
+        win.add(m);
+      });
+      group.add(win);
+    }
+
+    function addFramedArt(THREE, group, tex, w, h, x, y, z, rotY = 0, frameColor = 0x2a1f16) {
+      const frame = new THREE.Group();
+      frame.position.set(x, y, z);
+      frame.rotation.y = rotY;
+      const backing = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.06),
+        new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.7 })
+      );
+      frame.add(backing);
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+      art.position.z = 0.032;
+      frame.add(art);
+      group.add(frame);
+    }
+
+    function addFloorLamp(THREE, group, x, z, shadeColor = 0xfef08a) {
+      const lamp = new THREE.Group();
+      lamp.position.set(x, 0, z);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.06, 14), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      base.position.y = 0.03; lamp.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.55, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      pole.position.y = 0.8; lamp.add(pole);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.36, 14), new THREE.MeshStandardMaterial({ color: shadeColor, emissive: shadeColor, emissiveIntensity: 0.25 }));
+      shade.position.y = 1.62; lamp.add(shade);
+      group.add(lamp);
+    }
+
+    function addPottedPlant(THREE, group, x, y, z, scale = 1, potColor = 0xe2e8f0) {
+      const plant = new THREE.Group();
+      plant.position.set(x, y, z);
+      plant.scale.setScalar(scale);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.34, 12), new THREE.MeshStandardMaterial({ color: potColor }));
+      pot.position.y = 0.17; plant.add(pot);
+      const f1 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), new THREE.MeshStandardMaterial({ color: 0x4d7c0f }));
+      f1.position.set(0, 0.52, 0); plant.add(f1);
+      const f2 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0x65a30d }));
+      f2.position.set(0.12, 0.68, 0.06); plant.add(f2);
+      group.add(plant);
+    }
+
+    function addBookStack(THREE, group, x, y, z, colors = [0x991b1b, 0x1d4ed8, 0x047857]) {
+      const stack = new THREE.Group();
+      stack.position.set(x, y, z);
+      colors.forEach((col, i) => {
+        const book = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.065, 0.24), new THREE.MeshStandardMaterial({ color: col }));
+        book.position.y = 0.032 + i * 0.068;
+        book.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.14;
+        stack.add(book);
+      });
+      group.add(stack);
+    }
+
+    function buildBlueRoom(THREE, tex) {
+      const g = new THREE.Group();
+      buildRoomShell(THREE, g, tex.blueCarpet, tex.wallTex);
+      addWindow(THREE, g, 2.2, 1.95, -4.92);
+
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.4), new THREE.MeshStandardMaterial({ map: tex.blueRugTex, roughness: 0.95 }));
+      rug.rotation.x = -Math.PI / 2; rug.position.set(0.2, 0.015, -0.4); g.add(rug);
+
+      const sofa = new THREE.Group();
+      sofa.position.set(-2.3, 0, -0.3); sofa.rotation.y = Math.PI / 2;
+      const sMat = new THREE.MeshStandardMaterial({ color: 0xadb1b5 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.45, 0.95), sMat); base.position.y = 0.32; sofa.add(base);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.65, 0.25), sMat); back.position.set(0, 0.82, -0.35); sofa.add(back);
+      [[-0.95, 0xc2410c], [0.9, 0x0f766e]].forEach(([px, col]) => {
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.14), new THREE.MeshStandardMaterial({ color: col }));
+        pillow.position.set(px, 0.7, -0.16); pillow.rotation.z = px < 0 ? 0.15 : -0.15; sofa.add(pillow);
+      });
+      g.add(sofa);
+
+      const armchair = new THREE.Group();
+      armchair.position.set(-1.35, 0, 1.45); armchair.rotation.y = Math.PI * 0.75;
+      const acMat = new THREE.MeshStandardMaterial({ color: 0x475569 });
+      const acSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.38, 0.88), acMat); acSeat.position.y = 0.28; armchair.add(acSeat);
+      const acBack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.22), acMat); acBack.position.set(0, 0.68, -0.34); armchair.add(acBack);
+      [-0.42, 0.42].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.82), acMat); arm.position.set(ax, 0.52, 0); armchair.add(arm);
+      });
+      g.add(armchair);
+
+      const coffeeTable = new THREE.Group();
+      coffeeTable.position.set(0.1, 0, -0.35);
+      const ctTop = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.07, 0.72), new THREE.MeshStandardMaterial({ map: tex.woodTex }));
+      ctTop.position.y = 0.42; coffeeTable.add(ctTop);
+      [[-0.54, -0.28], [0.54, -0.28], [-0.54, 0.28], [0.54, 0.28]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        leg.position.set(lx, 0.21, lz); coffeeTable.add(leg);
+      });
+      addBookStack(THREE, coffeeTable, -0.25, 0.46, 0, [0x0ea5e9, 0xf59e0b]);
+      g.add(coffeeTable);
+
+      const guitar = new THREE.Group();
+      guitar.position.set(-4.35, 0.55, -2.5); guitar.rotation.y = Math.PI / 2;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0xc29e53 }));
+      body.rotation.x = Math.PI / 2; guitar.add(body);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.9, 0.06), new THREE.MeshStandardMaterial({ color: 0x1f2428 }));
+      neck.position.y = 0.72; guitar.add(neck); g.add(guitar);
+
+      const table = new THREE.Group();
+      table.position.set(-1.95, 0, -2.45);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 18), new THREE.MeshStandardMaterial({ color: 0x356c75 }));
+      top.position.y = 0.58; table.add(top);
+      [[-0.3, -0.3], [0.3, -0.3], [0, 0.35]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.58, 8), new THREE.MeshStandardMaterial({ color: 0x9b7a44 }));
+        leg.position.set(lx, 0.29, lz); table.add(leg);
+      });
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshStandardMaterial({ color: 0xc97b55 }));
+      fruit.position.set(0, 0.74, 0); table.add(fruit);
+      const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.015, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+      coaster.position.set(0.32, 0.63, 0.12); table.add(coaster); g.add(table);
+
+      const dresser = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.9, 0.65), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
+      dresser.position.set(0.05, 0.45, -4.45); g.add(dresser);
+      const tvStand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.28), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      tvStand.position.set(0.05, 0.93, -4.45); g.add(tvStand);
+      const tvScreen = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.68, 0.08), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      tvScreen.position.set(0.05, 1.32, -4.45); g.add(tvScreen);
+
+      const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.35, 0.06), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      mirrorFrame.position.set(-4.92, 1.75, 1.1); mirrorFrame.rotation.y = Math.PI / 2; g.add(mirrorFrame);
+      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.2), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+      mirrorGlass.position.set(-4.88, 1.75, 1.1); mirrorGlass.rotation.y = Math.PI / 2; g.add(mirrorGlass);
+
+      const wallClock = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 24), new THREE.MeshBasicMaterial({ map: tex.clockFaceTex }));
+      wallClock.rotation.x = Math.PI / 2; wallClock.position.set(-2.35, 2.55, -4.92); g.add(wallClock);
+
+      addFramedArt(THREE, g, tex.wolfArt, 1.0, 1.3, 0.05, 2.35, -4.92, 0, 0x1e3a5f);
+      addFramedArt(THREE, g, tex.geometricArt, 1.45, 0.9, 4.92, 2.0, -2.1, -Math.PI / 2, 0x18181b);
+      addFramedArt(THREE, g, tex.portraitArt, 1.3, 1.65, 4.92, 1.9, 0.65, -Math.PI / 2, 0x7c2d12);
+      addFramedArt(THREE, g, tex.landscapeArt, 1.4, 0.85, -4.92, 2.15, -0.3, Math.PI / 2, 0x451a03);
+
+      const shelfMat = new THREE.MeshStandardMaterial({ color: 0xb97a49 });
+      [0.5, 0.95, 1.4].forEach((sh, i) => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.45, sh, 0.42), shelfMat);
+        col.position.set(3.85, sh / 2, -0.2 - i * 0.48); g.add(col);
+      });
+      addBookStack(THREE, g, 3.85, 0.5, -0.2, [0xef4444, 0x3b82f6, 0xf59e0b]);
+      addBookStack(THREE, g, 3.85, 0.95, -0.68, [0x10b981, 0x8b5cf6]);
+      const miniVase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.22, 10), new THREE.MeshStandardMaterial({ color: 0x0ea5e9 }));
+      miniVase.position.set(3.85, 1.51, -1.16); g.add(miniVase);
+
+      addFloorLamp(THREE, g, -4.05, 1.95);
+      addPottedPlant(THREE, g, 4.15, 0, -4.15, 1.15);
+
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.52, 1.3), new THREE.MeshStandardMaterial({ color: 0x6b1414 }));
+      bed.position.set(3.25, 0.26, -2.25); g.add(bed);
+      return g;
+    }
+
+    function buildKitchen(THREE, tex) {
+      const g = new THREE.Group();
+      buildRoomShell(THREE, g, tex.woodFloor, tex.damaskPink);
+      const cabMat = new THREE.MeshStandardMaterial({ color: 0x27272a });
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.95, 0.8), cabMat); c1.position.set(-1.8, 0.48, -4.4); g.add(c1);
+      const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.95, 2.6), cabMat); c2.position.set(3.8, 0.48, -3.2); g.add(c2);
+
+      const sinkBasin = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.95), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+      sinkBasin.position.set(3.78, 0.96, -3.1); g.add(sinkBasin);
+      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      faucet.position.set(4.02, 1.14, -3.1); g.add(faucet);
+
+      const stove = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.92, 0.78), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
+      stove.position.set(1.35, 0.46, -4.4); g.add(stove);
+      const ovenDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.48), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+      ovenDoor.position.set(1.35, 0.42, -4.0); g.add(ovenDoor);
+      [[1.15, -4.55], [1.55, -4.55], [1.15, -4.25], [1.55, -4.25]].forEach(([bx, bz]) => {
+        const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        burner.position.set(bx, 0.93, bz); g.add(burner);
+      });
+      const pot1 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+      pot1.position.set(1.15, 1.02, -4.55); g.add(pot1);
+      const pot2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+      pot2.position.set(1.55, 1.0, -4.25); g.add(pot2);
+
+      const micro = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 0.48), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      micro.position.set(-2.7, 1.16, -4.35); g.add(micro);
+      const microDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.3), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+      microDoor.position.set(-2.8, 1.16, -4.1); g.add(microDoor);
+
+      const coffee = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.32), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+      coffee.position.set(-1.55, 1.17, -4.35); g.add(coffee);
+      const knifeBlock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.28), new THREE.MeshStandardMaterial({ map: tex.woodTex }));
+      knifeBlock.position.set(-0.75, 1.09, -4.35); g.add(knifeBlock);
+
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.35), new THREE.MeshStandardMaterial({ map: tex.woodTex }));
+      shelf.position.set(-1.6, 2.15, -4.75); g.add(shelf);
+      [[-2.4, 0xeab308], [-2.05, 0xef4444], [-1.7, 0x22c55e]].forEach(([sx, col]) => {
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 10), new THREE.MeshStandardMaterial({ color: col }));
+        jar.position.set(sx, 2.3, -4.75); g.add(jar);
+      });
+      const plateStack = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      plateStack.position.set(-0.95, 2.26, -4.75); g.add(plateStack);
+
+      const clock = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 24), new THREE.MeshBasicMaterial({ map: tex.clockFaceTex }));
+      clock.rotation.x = Math.PI / 2; clock.position.set(1.3, 2.45, -4.92); g.add(clock);
+      addFramedArt(THREE, g, tex.botanicalArt, 0.9, 1.2, 4.92, 2.1, -1.2, -Math.PI / 2, 0x451a03);
+
+      const fridge = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.1, 0.85), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
+      fridge.position.set(-4.1, 1.05, -2.4); g.add(fridge);
+      [0xfef08a, 0x38bdf8, 0xf8fafc].forEach((mc, i) => {
+        const mag = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: mc }));
+        mag.position.set(-3.61, 1.55 - i * 0.22, -2.25 + i * 0.15); g.add(mag);
+      });
+
+      const table = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+      table.position.set(-0.3, 0.78, -0.5); g.add(table);
+      [[-1.2, -0.9], [0.6, -0.9], [-1.2, -0.1], [0.6, -0.1]].forEach(([x, z]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.78, 8), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+        leg.position.set(x, 0.39, z); g.add(leg);
+      });
+      [[-0.85, -0.5], [0.25, -0.5]].forEach(([px, pz]) => {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.03, 14), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        plate.position.set(px, 0.84, pz); g.add(plate);
+        const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.7 }));
+        glass.position.set(px + 0.26, 0.89, pz - 0.12); g.add(glass);
+        const cutlery = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.015, 0.22), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        cutlery.position.set(px - 0.26, 0.84, pz); g.add(cutlery);
+      });
+      const fruitBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.09, 14), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+      fruitBowl.position.set(-0.3, 0.87, -0.5); g.add(fruitBowl);
+      [[-0.36, 0.94, -0.5, 0xef4444], [-0.24, 0.94, -0.46, 0xeab308], [-0.3, 0.95, -0.58, 0x22c55e]].forEach(([fx, fy, fz, fc]) => {
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), new THREE.MeshStandardMaterial({ color: fc }));
+        f.position.set(fx, fy, fz); g.add(f);
+      });
+
+      [[-0.8, 0.35], [0.2, 0.35]].forEach(([cx, cz]) => {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        seat.position.set(cx, 0.46, cz); g.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.06), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        back.position.set(cx, 0.72, cz + 0.2); g.add(back);
+      });
+
+      addPottedPlant(THREE, g, -3.8, 0, -3.9, 1.45, 0xe2e8f0);
+      return g;
+    }
+
+    function buildHallStairs(THREE, tex) {
+      const g = new THREE.Group();
+      buildRoomShell(THREE, g, tex.beigeCarpet, tex.wallTex);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.35, 0.1), new THREE.MeshStandardMaterial({ color: 0xe5e7eb }));
+      door.position.set(-1.3, 1.18, -4.92); g.add(door);
+
+      const runner = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 4.2), new THREE.MeshStandardMaterial({ map: tex.blueRugTex, roughness: 0.95 }));
+      runner.rotation.x = -Math.PI / 2; runner.position.set(-1.3, 0.015, -2.0); g.add(runner);
+
+      const wMat = new THREE.MeshStandardMaterial({ map: tex.woodTex });
+      for (let i = 0; i < 10; i++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.36), wMat);
+        step.position.set(3.1, 0.16 + i * 0.24, 1.8 - i * 0.36); g.add(step);
+      }
+      const ext = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.85, 12), new THREE.MeshStandardMaterial({ color: 0xc81e1e }));
+      ext.position.set(-3.6, 0.44, -3.8); g.add(ext);
+
+      addFramedArt(THREE, g, tex.portraitArt, 1.2, 1.5, 0.8, 2.0, -4.92, 0, 0x3f2a1d);
+      addFramedArt(THREE, g, tex.landscapeArt, 1.5, 0.95, -4.92, 2.05, -1.2, Math.PI / 2, 0x2a1f16);
+      const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.45, 0.06), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      mirrorFrame.position.set(-4.92, 1.65, 1.4); mirrorFrame.rotation.y = Math.PI / 2; g.add(mirrorFrame);
+      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.32), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+      mirrorGlass.position.set(-4.88, 1.65, 1.4); mirrorGlass.rotation.y = Math.PI / 2; g.add(mirrorGlass);
+
+      addFloorLamp(THREE, g, -3.8, -0.4);
+      addBookStack(THREE, g, -2.4, 0, -4.2, [0x7e22ce, 0xea580c, 0x0284c7, 0x16a34a]);
+      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.48, 14), new THREE.MeshStandardMaterial({ color: 0x4b4238 }));
+      stool.position.set(0.3, 0.24, -4.2); g.add(stool);
+      const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0x0f766e }));
+      vase.position.set(0.3, 0.66, -4.2); g.add(vase);
+      return g;
+    }
+
+    function buildClassicBedroom(THREE, tex) {
+      const g = new THREE.Group();
+      buildRoomShell(THREE, g, tex.beigeCarpet, tex.wallTex);
+      addWindow(THREE, g, 0, 2.05, -4.92);
+
+      const curtainMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+      [-1.08, 1.08].forEach((cx) => {
+        const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.45, 0.1), curtainMat);
+        curtain.position.set(cx, 1.9, -4.78); g.add(curtain);
+      });
+
+      const roundRug = new THREE.Mesh(new THREE.CircleGeometry(1.45, 28), new THREE.MeshStandardMaterial({ map: tex.redRoundRugTex, roughness: 0.95 }));
+      roundRug.rotation.x = -Math.PI / 2; roundRug.position.set(0.2, 0.015, -1.2); g.add(roundRug);
+
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.46, 2.25), new THREE.MeshStandardMaterial({ map: tex.floralTex }));
+      bed.position.set(-2.9, 0.23, -2.5); g.add(bed);
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.36), new THREE.MeshStandardMaterial({ color: 0x3b66b0 }));
+      pillow.position.set(-2.9, 0.52, -3.2); g.add(pillow);
+
+      const ns = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.58, 0.48), new THREE.MeshStandardMaterial({ map: tex.woodTex }));
+      ns.position.set(-1.75, 0.29, -3.25); g.add(ns);
+      const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.24, 12), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 0.25 }));
+      lampShade.position.set(-1.75, 0.78, -3.25); g.add(lampShade);
+      const alarm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      alarm.position.set(-1.58, 0.64, -3.12); g.add(alarm);
+      addBookStack(THREE, g, -1.9, 0.58, -3.1, [0x2563eb, 0xf59e0b]);
+
+      const desk = new THREE.Group();
+      desk.position.set(1.65, 0, -4.35);
+      const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.07, 0.65), new THREE.MeshStandardMaterial({ map: tex.woodTex }));
+      deskTop.position.y = 0.76; desk.add(deskTop);
+      [[-0.6, -0.26], [0.6, -0.26], [-0.6, 0.26], [0.6, 0.26]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 0.05), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+        leg.position.set(lx, 0.38, lz); desk.add(leg);
+      });
+      addBookStack(THREE, desk, -0.35, 0.8, 0, [0x0ea5e9, 0xef4444]);
+      g.add(desk);
+      const deskChair = new THREE.Group();
+      deskChair.position.set(1.65, 0, -3.65);
+      const dcSeat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
+      dcSeat.position.y = 0.45; deskChair.add(dcSeat);
+      const dcBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.06), new THREE.MeshStandardMaterial({ color: 0xeab308 }));
+      dcBack.position.set(0, 0.7, 0.2); deskChair.add(dcBack);
+      g.add(deskChair);
+
+      const wardrobe = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.65, 0.65), new THREE.MeshStandardMaterial({ color: 0x452b3f }));
+      wardrobe.position.set(3.4, 0.82, -2.5); wardrobe.rotation.y = -Math.PI / 2; g.add(wardrobe);
+      const topVase = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), new THREE.MeshStandardMaterial({ color: 0x2f5e5c }));
+      topVase.position.set(3.4, 1.88, -2.5); g.add(topVase);
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.52, 0.56), new THREE.MeshStandardMaterial({ color: 0xc06c7a }));
+      chest.position.set(0, 0.26, -4.25); g.add(chest);
+
+      const dresserBed = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.88, 0.48), new THREE.MeshStandardMaterial({ color: 0x7c4d2b }));
+      dresserBed.position.set(3.85, 0.44, 0.6); dresserBed.rotation.y = -Math.PI / 2; g.add(dresserBed);
+      const bedMirror = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.15, 0.06), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      bedMirror.position.set(4.92, 1.55, 0.6); bedMirror.rotation.y = -Math.PI / 2; g.add(bedMirror);
+      const bedMirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.02), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+      bedMirrorGlass.position.set(4.88, 1.55, 0.6); bedMirrorGlass.rotation.y = -Math.PI / 2; g.add(bedMirrorGlass);
+
+      addFramedArt(THREE, g, tex.botanicalArt, 0.95, 1.25, -2.9, 2.05, -4.92, 0, 0x451a03);
+      addFramedArt(THREE, g, tex.landscapeArt, 1.35, 0.85, -4.92, 2.0, -2.4, Math.PI / 2, 0x3f2a1d);
+      addFramedArt(THREE, g, tex.geometricArt, 1.3, 0.85, 4.92, 2.1, -0.4, -Math.PI / 2, 0x1e293b);
+      return g;
+    }
+
+    function buildBathroom(THREE, tex) {
+      const g = new THREE.Group();
+      buildRoomShell(THREE, g, tex.tileFloor, tex.wallTex, 9);
+
+      const vanity = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 0.6), new THREE.MeshStandardMaterial({ color: 0x8b5a2b }));
+      vanity.position.set(0, 0.42, -3.9); g.add(vanity);
+      const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.18, 0.06), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      mirrorFrame.position.set(0, 1.7, -4.44); g.add(mirrorFrame);
+      const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.05), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+      mirror.position.set(0, 1.7, -4.4); g.add(mirror);
+
+      const soap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      soap.position.set(-0.32, 0.94, -3.95); g.add(soap);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      cup.position.set(0.32, 0.92, -3.95); g.add(cup);
+      addPottedPlant(THREE, g, 0.44, 0.85, -3.72, 0.42, 0xfef3c7);
+
+      const bathShelf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.24), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      bathShelf.position.set(-1.35, 1.55, -4.35); g.add(bathShelf);
+      [[-1.55, 0x38bdf8], [-1.35, 0xa855f7], [-1.15, 0x10b981]].forEach(([bx, bc]) => {
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 10), new THREE.MeshStandardMaterial({ color: bc }));
+        bottle.position.set(bx, 1.66, -4.35); g.add(bottle);
+      });
+
+      const rack = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.72, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+      rack.rotation.z = Math.PI / 2; rack.position.set(1.5, 1.35, -4.4); g.add(rack);
+      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.65, 0.05), new THREE.MeshStandardMaterial({ color: 0x0ea5e9 }));
+      towel.position.set(1.5, 1.04, -4.38); g.add(towel);
+
+      const mat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.7), new THREE.MeshStandardMaterial({ color: 0xbae6fd }));
+      mat.position.set(0, 0.015, -3.05); g.add(mat);
+      const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+      bin.position.set(-1.15, 0.18, -3.9); g.add(bin);
+      const hamper = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.56, 12), new THREE.MeshStandardMaterial({ color: 0xd6d3d1 }));
+      hamper.position.set(3.4, 0.28, -1.35); g.add(hamper);
+      const tpHolder = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      tpHolder.rotation.z = Math.PI / 2; tpHolder.position.set(2.05, 0.65, -3.2); g.add(tpHolder);
+
+      addFramedArt(THREE, g, tex.botanicalArt, 0.75, 0.95, 4.42, 1.85, -1.8, -Math.PI / 2, 0x334155);
+
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 1.6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25 }));
+      glass.position.set(-2.9, 1.1, -2.9); g.add(glass);
+      const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 12), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+      showerHead.position.set(-2.9, 2.08, -3.45); g.add(showerHead);
+
+      const tub = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.58, 0.85), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      tub.position.set(-2.9, 0.29, -0.35); g.add(tub);
+      const tubWater = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.68), new THREE.MeshBasicMaterial({ color: 0x7dd3fc }));
+      tubWater.rotation.x = -Math.PI / 2; tubWater.position.set(-2.9, 0.59, -0.35); g.add(tubWater);
+
+      const toilet = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.72), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      toilet.position.set(2.8, 0.25, -3.2); g.add(toilet);
+      return g;
+    }
+
+    // ==========================================
+    // 4. COMPONENTE PRINCIPAL APP
+    // ==========================================
+    function App() {
+      const [folders, setFolders] = useState(() => {
+        try {
+          const saved = localStorage.getItem(FOLDERS_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (e) { console.error(e); }
+        return createDefaultFolders();
+      });
+
+      const [palaces, setPalaces] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return parsed.map((p) => ({ ...p, folderId: p.folderId ?? null }));
+            }
+          }
+        } catch (e) { console.error(e); }
+        return createDefaultPalaces();
+      });
+
+      const [activeFolderFilter, setActiveFolderFilter] = useState('all');
+      const [editingFolder, setEditingFolder] = useState(null);
+      const [renamingPalaceId, setRenamingPalaceId] = useState(null);
+      const [renamingPalaceName, setRenamingPalaceName] = useState('');
+
+      const [aiPrompt, setAiPrompt] = useState('');
+      const [geminiApiKey, setGeminiApiKey] = useState(() => {
+        try { return localStorage.getItem(GEMINI_API_KEY_STORAGE) || ''; } catch { return ''; }
+      });
+      const [isGeneratingAiImage, setIsGeneratingAiImage] = useState(false);
+
+      const [activePalaceId, setActivePalaceId] = useState(() => palaces[0]?.id);
+      const [activeRoomId, setActiveRoomId] = useState('blue_room');
+      const [appMode, setAppMode] = useState('edit');
+      const [isPlacing, setIsPlacing] = useState(false);
+
+      const [showPalacesMenu, setShowPalacesMenu] = useState(false);
+      const [editingAnchor, setEditingAnchor] = useState(null);
+      const [lightboxAnchor, setLightboxAnchor] = useState(null);
+      const [memorizeAnchorId, setMemorizeAnchorId] = useState(null);
+      const [revealAnswer, setRevealAnswer] = useState(false);
+      const [toast, setToast] = useState(null);
+      const [threeLoaded, setThreeLoaded] = useState(false);
+      const [projectedPins, setProjectedPins] = useState([]);
+      const [projectedPortals, setProjectedPortals] = useState([]);
+
+      const mountRef = useRef(null);
+      const threeRef = useRef(null);
+      const sceneRef = useRef(null);
+      const cameraRef = useRef(null);
+      const rendererRef = useRef(null);
+      const roomGroupRef = useRef(null);
+      const texturesRef = useRef(null);
+
+      const camStateRef = useRef({ x: 0, y: 1.55, z: 3.1, yaw: 0, pitch: -0.05 });
+      const keysRef = useRef({});
+      const dragRef = useRef({ active: false, startX: 0, startY: 0, startYaw: 0, startPitch: 0, moved: false });
+      const activeRoomIdRef = useRef(activeRoomId);
+      const anchorsRef = useRef([]);
+      const isPlacingRef = useRef(isPlacing);
+      const appModeRef = useRef(appMode);
+
+      const activePalace = useMemo(
+        () => palaces.find((p) => p.id === activePalaceId) || palaces[0],
+        [palaces, activePalaceId]
+      );
+
+      const currentAnchors = useMemo(() => {
+        const list = activePalace?.anchorsByRoom?.[activeRoomId] || [];
+        return [...list].sort((a, b) => (a.order || 99) - (b.order || 99));
+      }, [activePalace, activeRoomId]);
+
+      useEffect(() => { activeRoomIdRef.current = activeRoomId; }, [activeRoomId]);
+      useEffect(() => { anchorsRef.current = currentAnchors; }, [currentAnchors]);
+      useEffect(() => { isPlacingRef.current = isPlacing; }, [isPlacing]);
+      useEffect(() => { appModeRef.current = appMode; }, [appMode]);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(palaces)); } catch (e) { console.error(e); }
+      }, [palaces]);
+
+      useEffect(() => {
+        try { localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(folders)); } catch (e) { console.error(e); }
+      }, [folders]);
+
+      useEffect(() => {
+        try { localStorage.setItem(GEMINI_API_KEY_STORAGE, geminiApiKey.trim()); } catch (e) { console.error(e); }
+      }, [geminiApiKey]);
+
+      useEffect(() => {
+        let mounted = true;
+        import('https://unpkg.com/three@0.160.0/build/three.module.js')
+          .then((THREE) => {
+            if (!mounted) return;
+            threeRef.current = THREE;
+            setThreeLoaded(true);
+          })
+          .catch((err) => console.error(err));
+        return () => { mounted = false; };
+      }, []);
+
+      useEffect(() => {
+        if (!threeLoaded || !mountRef.current) return;
+        const THREE = threeRef.current;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x9fb2bf);
+        sceneRef.current = scene;
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 50);
+        camera.rotation.order = 'YXZ';
+        cameraRef.current = camera;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        mountRef.current.innerHTML = '';
+        mountRef.current.appendChild(renderer.domElement);
+        rendererRef.current = renderer;
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+        scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x64748b, 0.65));
+        const dir = new THREE.DirectionalLight(0xffffff, 0.55);
+        dir.position.set(4, 7, 5);
+        scene.add(dir);
+
+        texturesRef.current = createProceduralTextures(THREE);
+
+        const onResize = () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        };
+        window.addEventListener('resize', onResize);
+
+        let animId;
+        const animate = () => {
+          animId = requestAnimationFrame(animate);
+          const st = camStateRef.current;
+          const cfg = ROOM_CONFIGS.find((r) => r.id === activeRoomIdRef.current) || ROOM_CONFIGS[0];
+          const speed = 0.055;
+
+          const fx = -Math.sin(st.yaw);
+          const fz = -Math.cos(st.yaw);
+          const rx = Math.cos(st.yaw);
+          const rz = -Math.sin(st.yaw);
+
+          let nx = st.x;
+          let nz = st.z;
+          if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) { nx += fx * speed; nz += fz * speed; }
+          if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) { nx -= fx * speed; nz -= fz * speed; }
+          if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) { nx -= rx * speed; nz -= rz * speed; }
+          if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) { nx += rx * speed; nz += rz * speed; }
+
+          st.x = Math.max(cfg.bounds.minX, Math.min(cfg.bounds.maxX, nx));
+          st.z = Math.max(cfg.bounds.minZ, Math.min(cfg.bounds.maxZ, nz));
+
+          camera.position.set(st.x, st.y, st.z);
+          camera.rotation.y = st.yaw;
+          camera.rotation.x = st.pitch;
+          renderer.render(scene, camera);
+
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+
+          const pins = anchorsRef.current.map((a, idx) => {
+            const worldPos = new THREE.Vector3(a.x, a.y, a.z);
+            const dist = camera.position.distanceTo(worldPos);
+            const vec = worldPos.clone().project(camera);
+            const visible = vec.z < 1 && vec.x > -1.15 && vec.x < 1.15 && vec.y > -1.15 && vec.y < 1.15;
+            return { ...a, idx, dist, sx: (vec.x * 0.5 + 0.5) * w, sy: (-vec.y * 0.5 + 0.5) * h, visible };
+          });
+          setProjectedPins(pins);
+
+          const portals = (cfg.portals || []).map((pt) => {
+            const v = new THREE.Vector3(pt.x, pt.y, pt.z).project(camera);
+            const visible = v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05;
+            return { ...pt, sx: (v.x * 0.5 + 0.5) * w, sy: (-v.y * 0.5 + 0.5) * h, visible };
+          });
+          setProjectedPortals(portals);
+        };
+        animate();
+
+        return () => {
+          cancelAnimationFrame(animId);
+          window.removeEventListener('resize', onResize);
+          renderer.dispose();
+        };
+      }, [threeLoaded]);
+
+      useEffect(() => {
+        if (!threeLoaded || !sceneRef.current || !texturesRef.current) return;
+        const THREE = threeRef.current;
+        const scene = sceneRef.current;
+        if (roomGroupRef.current) scene.remove(roomGroupRef.current);
+
+        let g;
+        if (activeRoomId === 'blue_room') g = buildBlueRoom(THREE, texturesRef.current);
+        else if (activeRoomId === 'kitchen') g = buildKitchen(THREE, texturesRef.current);
+        else if (activeRoomId === 'hall_stairs') g = buildHallStairs(THREE, texturesRef.current);
+        else if (activeRoomId === 'classic_bedroom') g = buildClassicBedroom(THREE, texturesRef.current);
+        else g = buildBathroom(THREE, texturesRef.current);
+
+        roomGroupRef.current = g;
+        scene.add(g);
+
+        const cfg = ROOM_CONFIGS.find((r) => r.id === activeRoomId) || ROOM_CONFIGS[0];
+        camStateRef.current = { ...cfg.spawn };
+        setMemorizeAnchorId(null);
+        setRevealAnswer(false);
+      }, [activeRoomId, threeLoaded]);
+
+      useEffect(() => {
+        const onDown = (e) => {
+          if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+          keysRef.current[e.code] = true;
+        };
+        const onUp = (e) => { keysRef.current[e.code] = false; };
+        window.addEventListener('keydown', onDown);
+        window.addEventListener('keyup', onUp);
+        return () => {
+          window.removeEventListener('keydown', onDown);
+          window.removeEventListener('keyup', onUp);
+        };
+      }, []);
+
+      const handlePointerDown = (e) => {
+        if (e.target.closest('[data-ui="true"]')) return;
+        dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, startYaw: camStateRef.current.yaw, startPitch: camStateRef.current.pitch, moved: false };
+      };
+
+      const handlePointerMove = (e) => {
+        if (!dragRef.current.active) return;
+        const dx = e.clientX - dragRef.current.startX;
+        const dy = e.clientY - dragRef.current.startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragRef.current.moved = true;
+        camStateRef.current.yaw = dragRef.current.startYaw - dx * 0.0045;
+        camStateRef.current.pitch = Math.max(-0.95, Math.min(0.95, dragRef.current.startPitch - dy * 0.004));
+      };
+
+      const handlePointerUp = (e) => {
+        if (!dragRef.current.active) return;
+        const wasClick = !dragRef.current.moved;
+        dragRef.current.active = false;
+
+        if (wasClick && appModeRef.current === 'edit' && isPlacingRef.current && threeRef.current && cameraRef.current && roomGroupRef.current) {
+          const THREE = threeRef.current;
+          const mouse = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+          const rc = new THREE.Raycaster();
+          rc.setFromCamera(mouse, cameraRef.current);
+          const hits = rc.intersectObjects(roomGroupRef.current.children, true);
+          if (hits.length > 0) {
+            const pt = hits[0].point;
+            setEditingAnchor({
+              isNew: true,
+              id: generateId('anchor'),
+              x: +pt.x.toFixed(2),
+              y: +Math.max(0.3, pt.y).toFixed(2),
+              z: +pt.z.toFixed(2),
+              order: currentAnchors.length + 1,
+              scale: 1,
+              color: 'amarelo',
+              title: '',
+              keyword: '',
+              explanation: '',
+              imageUrl: '',
+            });
+            setIsPlacing(false);
+          }
+        }
+      };
+
+      const updateRoomAnchors = (updater) => {
+        setPalaces((prev) =>
+          prev.map((p) => {
+            if (p.id !== activePalace.id) return p;
+            const curr = p.anchorsByRoom?.[activeRoomId] || [];
+            return { ...p, updatedAt: Date.now(), anchorsByRoom: { ...p.anchorsByRoom, [activeRoomId]: updater(curr) } };
+          })
+        );
+      };
+
+      const handleSaveAnchor = () => {
+        if (!editingAnchor) return;
+        const item = {
+          id: editingAnchor.id,
+          x: Number(editingAnchor.x),
+          y: Number(editingAnchor.y),
+          z: Number(editingAnchor.z),
+          order: Number(editingAnchor.order) || 1,
+          scale: Number(editingAnchor.scale) || 1,
+          color: editingAnchor.color || 'neutro',
+          title: editingAnchor.title.trim() || 'Nova Associação',
+          keyword: editingAnchor.keyword.trim(),
+          explanation: editingAnchor.explanation.trim(),
+          imageUrl: editingAnchor.imageUrl || '',
+        };
+        updateRoomAnchors((list) =>
+          list.some((a) => a.id === item.id) ? list.map((a) => (a.id === item.id ? item : a)) : [...list, item]
+        );
+        setEditingAnchor(null);
+        showToast('Associação salva no cenário 3D!');
+      };
+
+      const handleDeleteAnchor = (id) => {
+        updateRoomAnchors((list) => list.filter((a) => a.id !== id));
+        setEditingAnchor(null);
+        showToast('Associação removida.');
+      };
+
+      const handleImageUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => setEditingAnchor((p) => (p ? { ...p, imageUrl: reader.result } : null));
+        reader.readAsDataURL(file);
+      };
+
+      const handleGenerateAiImage = async () => {
+        const rawPrompt = aiPrompt.trim() || editingAnchor?.title?.trim() || editingAnchor?.keyword?.trim();
+        if (!rawPrompt) {
+          showToast('Digite uma descrição para gerar a imagem.');
+          return;
+        }
+        setIsGeneratingAiImage(true);
+        const fullPrompt = `Ilustração estilo sticker/adesivo simples, centralizada, fundo branco sólido, contornos claros e fáceis de identificar para memorização visual (Mind Palace): ${rawPrompt}`;
+        const apiKey = geminiApiKey.trim();
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
+          generationConfig: { responseModalities: ['IMAGE'] },
+        };
+
+        try {
+          let result = null;
+          let lastErrorText = '';
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            if (response.ok) {
+              result = await response.json();
+              break;
+            }
+            lastErrorText = await response.text().catch(() => '');
+            if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt)));
+          }
+          const parts = result?.candidates?.[0]?.content?.parts || [];
+          const part = parts.find((p) => p.inlineData?.data);
+          if (part?.inlineData?.data) {
+            const mime = part.inlineData.mimeType || 'image/png';
+            setEditingAnchor((p) => (p ? { ...p, imageUrl: `data:${mime};base64,${part.inlineData.data}` } : null));
+            showToast('Imagem gerada com IA!');
+          } else {
+            const reason = result?.candidates?.[0]?.finishReason || (lastErrorText ? 'Chave de API necessária no GitHub Pages' : 'Sem imagem retornada');
+            showToast(`Não foi possível gerar (${reason}).`);
+          }
+        } catch {
+          showToast('Erro de conexão ao gerar imagem com IA.');
+        } finally {
+          setIsGeneratingAiImage(false);
+        }
+      };
+
+      const handleCreatePalace = () => {
+        const defaultFolderId = activeFolderFilter !== 'all' && activeFolderFilter !== 'none' ? activeFolderFilter : null;
+        const np = {
+          id: generateId('palace'),
+          name: `Novo Palácio ${palaces.length + 1}`,
+          folderId: defaultFolderId,
+          updatedAt: Date.now(),
+          anchorsByRoom: { blue_room: [], kitchen: [], hall_stairs: [], classic_bedroom: [], bathroom: [] },
+        };
+        setPalaces((prev) => [np, ...prev]);
+        setActivePalaceId(np.id);
+        setShowPalacesMenu(false);
+        showToast('Novo palácio criado!');
+      };
+
+      const handleMovePalaceToFolder = (palaceId, folderId) => {
+        setPalaces((prev) => prev.map((p) => (p.id === palaceId ? { ...p, folderId: folderId || null, updatedAt: Date.now() } : p)));
+        showToast('Palácio movido!');
+      };
+
+      const handleStartRenamePalace = (p) => { setRenamingPalaceId(p.id); setRenamingPalaceName(p.name); };
+
+      const handleConfirmRenamePalace = () => {
+        if (!renamingPalaceId) return;
+        const trimmed = renamingPalaceName.trim();
+        if (trimmed) {
+          setPalaces((prev) => prev.map((p) => (p.id === renamingPalaceId ? { ...p, name: trimmed, updatedAt: Date.now() } : p)));
+          showToast('Palácio renomeado!');
+        }
+        setRenamingPalaceId(null);
+        setRenamingPalaceName('');
+      };
+
+      const handleSaveFolder = () => {
+        if (!editingFolder) return;
+        const name = editingFolder.name.trim() || 'Nova Pasta';
+        if (editingFolder.isNew) {
+          const nf = { id: generateId('folder'), name, color: editingFolder.color || 'sky' };
+          setFolders((prev) => [...prev, nf]);
+          setActiveFolderFilter(nf.id);
+          showToast('Pasta criada!');
+        } else {
+          setFolders((prev) => prev.map((f) => (f.id === editingFolder.id ? { ...f, name, color: editingFolder.color || 'sky' } : f)));
+          showToast('Pasta atualizada!');
+        }
+        setEditingFolder(null);
+      };
+
+      const handleDeleteFolder = (folderId) => {
+        setFolders((prev) => prev.filter((f) => f.id !== folderId));
+        setPalaces((prev) => prev.map((p) => (p.folderId === folderId ? { ...p, folderId: null } : p)));
+        if (activeFolderFilter === folderId) setActiveFolderFilter('all');
+        if (editingFolder?.id === folderId) setEditingFolder(null);
+        showToast('Pasta excluída. Palácios movidos para Sem pasta.');
+      };
+
+      const filteredPalaces = useMemo(() => {
+        if (activeFolderFilter === 'all') return palaces;
+        if (activeFolderFilter === 'none') return palaces.filter((p) => !p.folderId);
+        return palaces.filter((p) => p.folderId === activeFolderFilter);
+      }, [palaces, activeFolderFilter]);
+
+      const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 2600); };
+      const adjustHeight = (delta) => { camStateRef.current.y = Math.max(0.8, Math.min(2.6, camStateRef.current.y + delta)); };
+      const setMoveKey = (key, pressed) => { keysRef.current[key] = pressed; };
+
+      const handleDuplicatePalace = (p) => {
+        const copy = { ...JSON.parse(JSON.stringify(p)), id: generateId('palace'), name: `${p.name} (cópia)`, updatedAt: Date.now() };
+        setPalaces((prev) => [copy, ...prev]);
+        setActivePalaceId(copy.id);
+        showToast('Palácio duplicado!');
+      };
+
+      const handleDeletePalace = (id) => {
+        if (palaces.length <= 1) { showToast('Mantenha pelo menos 1 palácio.'); return; }
+        const next = palaces.filter((p) => p.id !== id);
+        setPalaces(next);
+        if (activePalaceId === id) setActivePalaceId(next[0]?.id);
+        showToast('Palácio excluído.');
+      };
+
+      const activeMemIdx = currentAnchors.findIndex((a) => a.id === memorizeAnchorId);
+      const activeMemAnchor = activeMemIdx >= 0 ? currentAnchors[activeMemIdx] : null;
+
+      return (
+        <div
+          className="relative w-screen h-screen overflow-hidden bg-slate-900 select-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
+          <div ref={mountRef} className="absolute inset-0" />
+
+          {/* Camada 2D projetada */}
+          <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+            {projectedPortals.map((pt) =>
+              pt.visible ? (
+                <button
+                  key={pt.id}
+                  data-ui="true"
+                  onClick={() => setActiveRoomId(pt.targetRoomId)}
+                  style={{ left: `${pt.sx}px`, top: `${pt.sy}px` }}
+                  className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-full bg-slate-900/80 hover:bg-sky-500 text-white hover:text-slate-950 text-xs font-bold border border-white/30 shadow-lg flex items-center gap-1.5 transition"
+                >
+                  <DoorOpen className="w-3.5 h-3.5" /> {pt.label}
+                </button>
+              ) : null
+            )}
+
+            {projectedPins.map((pin) => {
+              if (!pin.visible) return null;
+              const num = pin.idx + 1;
+              const palette = LABEL_COLORS[pin.color] || { bg: 'bg-amber-300', border: 'border-amber-500', text: 'text-slate-950' };
+              const isClose = pin.dist < 4.5;
+              const isVeryClose = pin.dist < 2.6;
+              const proximityScale = Math.max(0.7, Math.min(2.8, 4.5 / Math.max(pin.dist, 1.4))) * (pin.scale || 1);
+              const zIndex = Math.round(100 - pin.dist * 10);
+
+              if (appMode === 'memorize') {
+                const isSel = memorizeAnchorId === pin.id;
+                return (
+                  <button
+                    key={pin.id}
+                    data-ui="true"
+                    onClick={() => { setMemorizeAnchorId(pin.id); setRevealAnswer(false); }}
+                    style={{ left: `${pin.sx}px`, top: `${pin.sy}px`, zIndex }}
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full font-black text-sm flex items-center justify-center transition ${
+                      isSel
+                        ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/60 scale-110 shadow-xl'
+                        : 'bg-sky-500 text-white ring-4 ring-sky-400/40 shadow-lg animate-pulse'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={pin.id}
+                  data-ui="true"
+                  style={{
+                    left: `${pin.sx}px`,
+                    top: `${pin.sy}px`,
+                    zIndex,
+                    opacity: isClose ? 1 : 0.86,
+                    transform: `translate(-50%, -65%) scale(${proximityScale.toFixed(2)})`,
+                  }}
+                  className="pointer-events-auto absolute transition-all duration-100 flex flex-col items-center group"
+                >
+                  <button
+                    onClick={() => setEditingAnchor({ ...pin, isNew: false })}
+                    className={`mb-1 px-2.5 py-0.5 rounded-full border-2 shadow-md text-[11px] font-extrabold whitespace-nowrap ${palette.bg} ${palette.border} ${palette.text}`}
+                  >
+                    {num}. {pin.title}
+                  </button>
+                  <div className="relative">
+                    {pin.imageUrl && (
+                      <img
+                        src={pin.imageUrl}
+                        alt={pin.title}
+                        onClick={() => setLightboxAnchor(pin)}
+                        className={`w-36 h-36 object-contain cursor-zoom-in transition ${
+                          isClose
+                            ? 'drop-shadow-[0_0_10px_rgba(255,255,255,0.95)] brightness-105'
+                            : 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.45)]'
+                        }`}
+                      />
+                    )}
+                    {isClose && pin.imageUrl && (
+                      <button
+                        onClick={() => setLightboxAnchor(pin)}
+                        title="Ampliar imagem"
+                        className="absolute -top-1 -right-1 p-1 rounded-full bg-slate-900/85 text-white border border-white/40 hover:bg-sky-500 hover:text-slate-950 shadow"
+                      >
+                        <Maximize2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                  {isVeryClose && pin.explanation && (
+                    <div className={`mt-1 max-w-[190px] px-2.5 py-1.5 rounded-xl border-2 text-[10px] leading-snug shadow-xl font-medium ${palette.bg} ${palette.border} ${palette.text}`}>
+                      {pin.explanation}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* BARRA SUPERIOR */}
+          <header data-ui="true" className="fixed top-3 left-3 right-3 z-30 flex items-center justify-between pointer-events-none">
+            <div className="flex items-center gap-1.5 pointer-events-auto">
+              <button onClick={() => adjustHeight(0.2)} className="px-2.5 py-1.5 rounded-lg bg-slate-900/50 hover:bg-slate-900/80 text-white text-xs font-medium backdrop-blur-sm border border-white/20 flex items-center gap-1">
+                <ArrowUp className="w-3.5 h-3.5" /> Up
+              </button>
+              <button onClick={() => adjustHeight(-0.2)} className="px-2.5 py-1.5 rounded-lg bg-slate-900/50 hover:bg-slate-900/80 text-white text-xs font-medium backdrop-blur-sm border border-white/20 flex items-center gap-1">
+                <ArrowDown className="w-3.5 h-3.5" /> Down
+              </button>
+              <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900/50 text-amber-300 text-xs font-bold backdrop-blur-sm border border-white/15">
+                {activePalace?.name}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-lg pointer-events-auto">
+              <button
+                onClick={() => { setAppMode('edit'); setMemorizeAnchorId(null); }}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${appMode === 'edit' ? 'bg-sky-400 text-slate-950' : 'text-slate-200 hover:bg-white/10'}`}
+              >
+                <Edit3 className="w-3.5 h-3.5" /> Editar
+              </button>
+              <button
+                onClick={() => {
+                  setAppMode('memorize');
+                  setIsPlacing(false);
+                  if (currentAnchors.length > 0) { setMemorizeAnchorId(currentAnchors[0].id); setRevealAnswer(false); }
+                }}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${appMode === 'memorize' ? 'bg-amber-400 text-slate-950' : 'text-slate-200 hover:bg-white/10'}`}
+              >
+                <Eye className="w-3.5 h-3.5" /> Memorizar
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 pointer-events-auto">
+              {appMode === 'edit' && (
+                <button
+                  onClick={() => setIsPlacing((v) => !v)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow border transition ${
+                    isPlacing ? 'bg-emerald-400 text-slate-950 border-emerald-200 animate-pulse' : 'bg-slate-900/75 hover:bg-slate-800 text-white border-white/20'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {isPlacing ? 'Clique no cenário 3D' : 'Adicionar'}
+                </button>
+              )}
+              <button
+                onClick={() => setShowPalacesMenu(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-800 text-white text-xs font-semibold border border-white/20 backdrop-blur-md"
+              >
+                <Menu className="w-3.5 h-3.5" /> Menu
+              </button>
+            </div>
+          </header>
+
+          {/* D-PAD */}
+          <div data-ui="true" className="fixed bottom-16 left-5 z-30 w-28 h-28 rounded-full bg-teal-500/30 backdrop-blur-[2px] border border-teal-200/30 flex items-center justify-center shadow-lg">
+            <button onPointerDown={() => setMoveKey('ArrowUp', true)} onPointerUp={() => setMoveKey('ArrowUp', false)} onPointerLeave={() => setMoveKey('ArrowUp', false)} className="absolute top-1.5 left-1/2 -translate-x-1/2 p-1.5 text-white/85 hover:text-white active:scale-90"><ArrowUp className="w-5 h-5" /></button>
+            <button onPointerDown={() => setMoveKey('ArrowDown', true)} onPointerUp={() => setMoveKey('ArrowDown', false)} onPointerLeave={() => setMoveKey('ArrowDown', false)} className="absolute bottom-1.5 left-1/2 -translate-x-1/2 p-1.5 text-white/85 hover:text-white active:scale-90"><ArrowDown className="w-5 h-5" /></button>
+            <button onPointerDown={() => setMoveKey('ArrowLeft', true)} onPointerUp={() => setMoveKey('ArrowLeft', false)} onPointerLeave={() => setMoveKey('ArrowLeft', false)} className="absolute left-1.5 top-1/2 -translate-y-1/2 p-1.5 text-white/85 hover:text-white active:scale-90"><ArrowLeft className="w-5 h-5" /></button>
+            <button onPointerDown={() => setMoveKey('ArrowRight', true)} onPointerUp={() => setMoveKey('ArrowRight', false)} onPointerLeave={() => setMoveKey('ArrowRight', false)} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-white/85 hover:text-white active:scale-90"><ArrowRight className="w-5 h-5" /></button>
+            <div className="w-3 h-3 rounded-full bg-white/50" />
+          </div>
+
+          {/* BARRA INFERIOR: 5 CÔMODOS */}
+          <footer data-ui="true" className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1.5 rounded-2xl bg-slate-900/75 backdrop-blur-md border border-white/20 shadow-xl max-w-[96vw] overflow-x-auto">
+            {ROOM_CONFIGS.map((r) => {
+              const active = r.id === activeRoomId;
+              const count = activePalace?.anchorsByRoom?.[r.id]?.length || 0;
+              return (
+                <button
+                  key={r.id}
+                  onClick={() => setActiveRoomId(r.id)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-white text-slate-950 shadow' : 'text-slate-200 hover:bg-white/10'}`}
+                >
+                  <DoorOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>{r.shortName}</span>
+                  <span className={`text-[10px] px-1.5 rounded-full ${active ? 'bg-slate-900/15' : 'bg-white/15'}`}>{count}</span>
+                </button>
+              );
+            })}
+          </footer>
+
+          {/* LIGHTBOX */}
+          {lightboxAnchor && (
+            <div data-ui="true" className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6" onClick={() => setLightboxAnchor(null)}>
+              <div className="relative max-w-2xl w-full rounded-3xl bg-slate-900 border border-white/20 p-6 text-white shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => setLightboxAnchor(null)} className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20"><X className="w-5 h-5" /></button>
+                <div className="flex flex-col items-center">
+                  <img src={lightboxAnchor.imageUrl} alt={lightboxAnchor.title} className="max-h-[55vh] object-contain drop-shadow-[0_0_16px_rgba(255,255,255,0.25)]" />
+                  <h2 className="mt-4 text-xl font-black">{lightboxAnchor.title}</h2>
+                  {lightboxAnchor.keyword && <p className="text-sm text-sky-300 font-semibold">{lightboxAnchor.keyword}</p>}
+                  {lightboxAnchor.explanation && <p className="mt-2 text-sm text-slate-200 bg-white/5 p-3 rounded-2xl text-center">{lightboxAnchor.explanation}</p>}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CARD DE MEMORIZAÇÃO */}
+          {appMode === 'memorize' && activeMemAnchor && (
+            <div data-ui="true" className="fixed bottom-20 right-4 z-40 w-80 rounded-2xl bg-slate-900/95 border border-amber-400/50 shadow-2xl p-4 text-white">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold text-amber-400">Ponto {activeMemIdx + 1} de {currentAnchors.length}</span>
+                <button onClick={() => setMemorizeAnchorId(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+              </div>
+              {!revealAnswer ? (
+                <div className="text-center py-4">
+                  <p className="text-xs text-slate-300 mb-3">Tente lembrar qual imagem e conceito estão neste local.</p>
+                  <button onClick={() => setRevealAnswer(true)} className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs">Revelar Resposta</button>
+                </div>
+              ) : (
+                <div className="space-y-2 text-center">
+                  {activeMemAnchor.imageUrl && <img src={activeMemAnchor.imageUrl} alt={activeMemAnchor.title} className="w-32 h-32 mx-auto object-contain" />}
+                  <h3 className="text-sm font-bold">{activeMemAnchor.title}</h3>
+                  {activeMemAnchor.keyword && <p className="text-xs text-sky-300">{activeMemAnchor.keyword}</p>}
+                  {activeMemAnchor.explanation && <p className="text-xs text-slate-300 bg-white/5 p-2.5 rounded-xl">{activeMemAnchor.explanation}</p>}
+                </div>
+              )}
+              <div className="flex justify-between mt-3 pt-2 border-t border-white/10">
+                <button onClick={() => { setMemorizeAnchorId(currentAnchors[(activeMemIdx - 1 + currentAnchors.length) % currentAnchors.length].id); setRevealAnswer(false); }} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-xs"><ChevronLeft className="w-3.5 h-3.5" /> Anterior</button>
+                <button onClick={() => { setMemorizeAnchorId(currentAnchors[(activeMemIdx + 1) % currentAnchors.length].id); setRevealAnswer(false); }} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-xs">Próximo <ChevronRight className="w-3.5 h-3.5" /></button>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL: CRIAR / EDITAR ASSOCIAÇÃO */}
+          {editingAnchor && (
+            <div data-ui="true" className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-white/15 p-5 text-white space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold flex items-center gap-1.5"><Move3d className="w-4 h-4 text-sky-400" /> {editingAnchor.isNew ? 'Nova Associação 3D' : 'Editar Associação'}</h2>
+                  <button onClick={() => setEditingAnchor(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+                </div>
+                {editingAnchor.imageUrl && (
+                  <div className="flex items-center justify-center p-2 rounded-xl bg-white/5 border border-white/10">
+                    <img src={editingAnchor.imageUrl} alt="Prévia" className="w-24 h-24 object-contain drop-shadow" />
+                  </div>
+                )}
+                <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-white/25 bg-white/5 cursor-pointer text-xs text-slate-300">
+                  <Upload className="w-4 h-4 text-sky-400" />
+                  <span>{editingAnchor.imageUrl ? 'Trocar imagem (sticker)' : 'Enviar imagem do computador'}</span>
+                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                </label>
+
+                <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-400/25 space-y-2">
+                  <p className="text-[11px] font-semibold text-sky-300 flex items-center gap-1.5">
+                    <Wand2 className="w-3.5 h-3.5" /> Gerar imagem com IA
+                  </p>
+                  <input
+                    type="password"
+                    placeholder="Chave da API Gemini (salva só no seu navegador)"
+                    value={geminiApiKey}
+                    onChange={(e) => setGeminiApiKey(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl bg-slate-800/80 border border-white/10 text-[11px] text-slate-200"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Ex.: coração correndo em uma esteira..."
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' && !isGeneratingAiImage) handleGenerateAiImage(); }}
+                      className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-white/10 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={isGeneratingAiImage}
+                      onClick={handleGenerateAiImage}
+                      className="px-3 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 transition"
+                    >
+                      {isGeneratingAiImage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                      {isGeneratingAiImage ? 'Gerando...' : 'Gerar'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="text" placeholder="Título" value={editingAnchor.title} onChange={(e) => setEditingAnchor((p) => ({ ...p, title: e.target.value }))} className="px-3 py-2 rounded-xl bg-slate-800 border border-white/10 text-xs" />
+                  <input type="text" placeholder="Palavra-chave" value={editingAnchor.keyword} onChange={(e) => setEditingAnchor((p) => ({ ...p, keyword: e.target.value }))} className="px-3 py-2 rounded-xl bg-slate-800 border border-white/10 text-xs" />
+                </div>
+                <textarea rows={3} placeholder="Explicação mnemônica..." value={editingAnchor.explanation} onChange={(e) => setEditingAnchor((p) => ({ ...p, explanation: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-white/10 text-xs resize-none" />
+
+                <div>
+                  <p className="text-[11px] text-slate-400 mb-1.5">Cor do balão</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(LABEL_COLORS).map(([key, c]) => (
+                      <button
+                        key={key}
+                        onClick={() => setEditingAnchor((p) => ({ ...p, color: key }))}
+                        className={`w-6 h-6 rounded-full border-2 ${c.bg} ${editingAnchor.color === key ? 'border-white scale-110' : 'border-transparent'}`}
+                        title={c.name}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 text-[10px]">
+                  <label className="space-y-1">
+                    <span className="text-slate-400">X ({editingAnchor.x})</span>
+                    <input type="range" min="-4.5" max="4.5" step="0.1" value={editingAnchor.x} onChange={(e) => setEditingAnchor((p) => ({ ...p, x: parseFloat(e.target.value) }))} className="w-full" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-slate-400">Y ({editingAnchor.y})</span>
+                    <input type="range" min="0.2" max="3.2" step="0.1" value={editingAnchor.y} onChange={(e) => setEditingAnchor((p) => ({ ...p, y: parseFloat(e.target.value) }))} className="w-full" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-slate-400">Z ({editingAnchor.z})</span>
+                    <input type="range" min="-4.5" max="4.5" step="0.1" value={editingAnchor.z} onChange={(e) => setEditingAnchor((p) => ({ ...p, z: parseFloat(e.target.value) }))} className="w-full" />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-slate-400">Tam. ({editingAnchor.scale})</span>
+                    <input type="range" min="0.6" max="1.8" step="0.05" value={editingAnchor.scale || 1} onChange={(e) => setEditingAnchor((p) => ({ ...p, scale: parseFloat(e.target.value) }))} className="w-full" />
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  {!editingAnchor.isNew ? (
+                    <button onClick={() => handleDeleteAnchor(editingAnchor.id)} className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-400 text-xs font-semibold"><Trash2 className="w-3.5 h-3.5" /> Excluir</button>
+                  ) : <div />}
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditingAnchor(null)} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Cancelar</button>
+                    <button onClick={handleSaveAnchor} className="px-4 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Salvar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL: MEUS PALÁCIOS */}
+          {showPalacesMenu && (
+            <div data-ui="true" className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-3xl rounded-2xl bg-slate-900 border border-white/15 p-5 text-white shadow-2xl space-y-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h2 className="text-sm font-bold flex items-center gap-2"><Sparkles className="w-4 h-4 text-sky-400" /> Meus Palácios</h2>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setEditingFolder({ isNew: true, id: null, name: '', color: 'sky' })} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs">
+                      <FolderPlus className="w-3.5 h-3.5 text-sky-400" /> Nova pasta
+                    </button>
+                    <button onClick={handleCreatePalace} className="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-bold text-xs">+ Novo Palácio</button>
+                    <button onClick={() => setShowPalacesMenu(false)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4">
+                  <div className="space-y-1 sm:border-r sm:border-white/10 sm:pr-3 max-h-80 overflow-y-auto">
+                    <button onClick={() => setActiveFolderFilter('all')} className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition ${activeFolderFilter === 'all' ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40' : 'text-slate-300 hover:bg-white/5 border border-transparent'}`}>
+                      <span className="flex items-center gap-2"><Folder className="w-3.5 h-3.5" /> Todos</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10">{palaces.length}</span>
+                    </button>
+                    <button onClick={() => setActiveFolderFilter('none')} className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition ${activeFolderFilter === 'none' ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40' : 'text-slate-300 hover:bg-white/5 border border-transparent'}`}>
+                      <span className="flex items-center gap-2"><Folder className="w-3.5 h-3.5 text-slate-400" /> Sem pasta</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10">{palaces.filter((p) => !p.folderId).length}</span>
+                    </button>
+
+                    <div className="pt-2 mt-2 border-t border-white/10 space-y-1">
+                      {folders.map((f) => {
+                        const fc = FOLDER_COLORS[f.color] || FOLDER_COLORS.sky;
+                        const count = palaces.filter((p) => p.folderId === f.id).length;
+                        const isActive = activeFolderFilter === f.id;
+                        return (
+                          <div key={f.id} className={`group flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold border transition ${isActive ? `${fc.bg} ${fc.text} ${fc.border}` : 'text-slate-200 hover:bg-white/5 border-transparent'}`}>
+                            <button onClick={() => setActiveFolderFilter(f.id)} className="flex items-center gap-2 flex-1 text-left truncate">
+                              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${fc.dot}`} />
+                              <span className="truncate">{f.name}</span>
+                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button onClick={() => setEditingFolder({ isNew: false, ...f })} className="p-1 rounded hover:bg-white/15 opacity-0 group-hover:opacity-100 transition" title="Editar pasta"><Edit3 className="w-3 h-3" /></button>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10">{count}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                    {filteredPalaces.length === 0 ? (
+                      <div className="text-center py-10 text-xs text-slate-400 border border-dashed border-white/10 rounded-xl">Nenhum palácio nesta pasta ainda.</div>
+                    ) : (
+                      filteredPalaces.map((p) => (
+                        <div key={p.id} className={`flex flex-col gap-2 p-3 rounded-xl border ${p.id === activePalaceId ? 'border-sky-400 bg-sky-500/10' : 'border-white/10 bg-white/5'}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            {renamingPalaceId === p.id ? (
+                              <div className="flex items-center gap-1.5 flex-1">
+                                <input type="text" autoFocus value={renamingPalaceName} onChange={(e) => setRenamingPalaceName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleConfirmRenamePalace(); if (e.key === 'Escape') setRenamingPalaceId(null); }} className="flex-1 px-2 py-1 rounded-lg bg-slate-800 border border-sky-400/60 text-xs" />
+                                <button onClick={handleConfirmRenamePalace} className="p-1.5 rounded-lg bg-sky-400 text-slate-950"><Check className="w-3.5 h-3.5" /></button>
+                                <button onClick={() => setRenamingPalaceId(null)} className="p-1.5 rounded-lg bg-white/10"><X className="w-3.5 h-3.5" /></button>
+                              </div>
+                            ) : (
+                              <button onClick={() => { setActivePalaceId(p.id); setShowPalacesMenu(false); }} className="text-left flex-1 min-w-0">
+                                <p className="text-xs font-bold truncate">{p.name}</p>
+                                <p className="text-[10px] text-slate-400">{Object.values(p.anchorsByRoom || {}).reduce((s, arr) => s + arr.length, 0)} associações</p>
+                              </button>
+                            )}
+                            <div className="flex gap-1 shrink-0">
+                              <button onClick={() => handleStartRenamePalace(p)} title="Renomear" className="p-1.5 rounded-lg hover:bg-white/10"><Edit3 className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => handleDuplicatePalace(p)} title="Duplicar" className="p-1.5 rounded-lg hover:bg-white/10"><Copy className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => handleDeletePalace(p.id)} title="Excluir" className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                            <span className="text-[10px] text-slate-400">Pasta:</span>
+                            <select value={p.folderId || ''} onChange={(e) => handleMovePalaceToFolder(p.id, e.target.value)} className="bg-slate-800 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-400">
+                              <option value="">Sem pasta</option>
+                              {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL: CRIAR / EDITAR PASTA */}
+          {editingFolder && (
+            <div data-ui="true" className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-white/15 p-5 text-white shadow-2xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold flex items-center gap-2"><FolderPlus className="w-4 h-4 text-sky-400" /> {editingFolder.isNew ? 'Nova Pasta' : 'Editar Pasta'}</h3>
+                  <button onClick={() => setEditingFolder(null)} className="text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+                </div>
+                <input type="text" autoFocus placeholder="Nome da pasta (ex.: Cardiologia)" value={editingFolder.name} onChange={(e) => setEditingFolder((p) => ({ ...p, name: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') handleSaveFolder(); }} className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-white/10 text-xs" />
+                <div>
+                  <p className="text-[11px] text-slate-400 mb-2">Cor da pasta</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(FOLDER_COLORS).map(([key, c]) => (
+                      <button key={key} onClick={() => setEditingFolder((p) => ({ ...p, color: key }))} className={`w-7 h-7 rounded-full border-2 transition ${c.dot} ${editingFolder.color === key ? 'border-white scale-110' : 'border-transparent opacity-80'}`} title={c.name} />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                  {!editingFolder.isNew ? (
+                    <button onClick={() => handleDeleteFolder(editingFolder.id)} className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-400 text-xs font-semibold"><Trash2 className="w-3.5 h-3.5" /> Excluir</button>
+                  ) : <div />}
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditingFolder(null)} className="px-3 py-1.5 rounded-xl bg-white/10 text-xs">Cancelar</button>
+                    <button onClick={handleSaveFolder} className="px-4 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs">Salvar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {toast && (
+            <div className="fixed bottom-16 right-4 z-50 flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-emerald-400/40 text-xs text-white shadow-xl">
+              <Check className="w-4 h-4 text-emerald-400" /> {toast}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
